@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { Menorah } from "@/components/Menorah";
+import { unlockAudio } from "@/lib/sound";
 
 export default function HomePage() {
   const router = useRouter();
@@ -42,46 +43,63 @@ export default function HomePage() {
         ))}
       </div>
 
-      <button
-        className="host-launch"
-        type="button"
-        disabled={!ready || busy}
-        onClick={() => {
-          setBusy(true);
-          socketRef.current?.emit("host:create");
-        }}
-      >
-        {busy ? "פותחים…" : "מסך מרכזי"}
-      </button>
-
       <div className="home-hero">
         <Menorah candles={0} shamash />
-        <p className="kicker">חידון לחנוכה · משפחת ג׳ייקובס</p>
-        <h1>מוסיף והולך</h1>
-        <p className="lede">
-          ברוכה הבאה משפחת ג׳ייקובס היקרה למשחק טריוויה חווייתי לכל המשפחה.
-        </p>
+        <p className="home-line">חידון למסיבת חנוכה - מוסיף והולך</p>
+        <h1>ברוכה הבאה משפחת ג׳ייקובס היקרה למשחק טריוויה חווייתי לכל המשפחה.</h1>
         <p className="family-credit">עוד יצירת מופת מבית ד״ר מרים ג׳ייקובס!</p>
       </div>
 
-      <p className="how-to">
-        <span>פותחים את המסך על הטלוויזיה</span>
-        <span className="how-sep" aria-hidden>
-          ·
-        </span>
-        <span>נכנסים מהטלפון ובוחרים דמות</span>
-        <span className="how-sep" aria-hidden>
-          ·
-        </span>
-        <span>עונים לפי הצבע</span>
-      </p>
+      <ol className="steps">
+        <li>
+          <b>1</b>
+          <span>
+            במסך הבא
+            <br />
+            יוצג קוד <span dir="ltr">QR</span>
+          </span>
+        </li>
+        <li>
+          <b>2</b>
+          <span>
+            סורקים אותו
+            <br />
+            עם הטלפון
+          </span>
+        </li>
+        <li>
+          <b>3</b>
+          <span>
+            נכנסים
+            <br />
+            ובוחרים דמות
+          </span>
+        </li>
+        <li>
+          <b>4</b>
+          <span>
+            עונים
+            <br />
+            לפי הצבע
+          </span>
+        </li>
+      </ol>
 
       {notice ? <p className="banner">{notice}</p> : null}
 
       <div className="home-actions">
-        <a className="btn btn-join" href="/play">
-          לסריקת QR וכניסה למשחק
-        </a>
+        <button
+          className="btn btn-join"
+          type="button"
+          disabled={!ready || busy}
+          onClick={() => {
+            unlockAudio();
+            setBusy(true);
+            socketRef.current?.emit("host:create");
+          }}
+        >
+          {busy ? "פותחים…" : "יאללה, בואו נתחיל"}
+        </button>
       </div>
     </main>
   );

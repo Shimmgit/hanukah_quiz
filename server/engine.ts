@@ -4,6 +4,9 @@ import type { PublicState } from "../lib/types";
 import { pointsFor } from "./score";
 
 const COUNTDOWN_MS = 3000;
+/** Long enough for the correct answer, the coins and the race to finish. */
+const REVEAL_MS = 5400;
+const POLL_REVEAL_MS = 10_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Player = {
@@ -61,7 +64,7 @@ export function arm(code: string) {
   clearTimer(code);
   const room = rooms.get(code);
   if (!room?.endsAt) return;
-  if (room.phase !== "countdown" && room.phase !== "question") return;
+  if (room.phase !== "countdown" && room.phase !== "question" && room.phase !== "reveal") return;
   const wait = Math.max(0, room.endsAt - Date.now());
   timers.set(
     code,
@@ -188,6 +191,10 @@ function reveal(room: Room) {
   if (room.scoredIndex !== room.questionIndex) {
     const elapsed = Date.now() - room.questionStartedAt;
     for (const player of room.players) {
+      if (question.poll) {
+        player.lastGain = 0;
+        continue;
+      }
       const ok = player.choice === question.correct;
       const gain = pointsFor(ok, elapsed, room.durationMs, Boolean(question.double));
       player.lastGain = gain;
@@ -197,8 +204,14 @@ function reveal(room: Room) {
     room.scoredIndex = room.questionIndex;
   }
   room.phase = "reveal";
-  room.endsAt = null;
+  room.endsAt = Date.now() + (question.poll ? POLL_REVEAL_MS : REVEAL_MS);
   touch(room);
+}
+
+function advance(room: Room) {
+  const next = room.questionIndex + 1;
+  if (next >= QUESTIONS.length) podium(room);
+  else beginQuestion(room, next);
 }
 
 function startCountdown(room: Room) {
@@ -224,6 +237,7 @@ export function handleDue(code: string) {
     return;
   }
   if (room.phase === "question") reveal(room);
+  else if (room.phase === "reveal") advance(room);
 }
 
 export function hostNext(code: string) {
@@ -242,9 +256,7 @@ export function hostNext(code: string) {
     return { ok: true as const };
   }
   if (room.phase === "reveal") {
-    const next = room.questionIndex + 1;
-    if (next >= QUESTIONS.length) podium(room);
-    else beginQuestion(room, next);
+    advance(room);
     return { ok: true as const };
   }
   return { ok: true as const };
@@ -328,7 +340,7 @@ export function toPublic(room: Room, viewer?: { playerId?: string }): PublicStat
       lastGain: revealPhase ? player.lastGain : 0,
       choice: revealPhase ? player.choice : null,
       correct:
-        revealPhase && player.choice !== null && question
+        revealPhase && !question?.poll && player.choice !== null && question
           ? player.choice === question.correct
           : null,
     })),
@@ -340,10 +352,11 @@ export function toPublic(room: Room, viewer?: { playerId?: string }): PublicStat
             prompt: question.prompt,
             choices: [...question.choices],
             double: Boolean(question.double),
+            poll: Boolean(question.poll),
             index: room.questionIndex,
             total: QUESTIONS.length,
             durationMs: room.durationMs,
-            ...(revealPhase ? { correct: question.correct } : {}),
+            ...(revealPhase && !question.poll ? { correct: question.correct } : {}),
             ...(revealPhase && question.note ? { note: question.note } : {}),
           }
         : null,

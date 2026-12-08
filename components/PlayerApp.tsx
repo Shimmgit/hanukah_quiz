@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Socket } from "socket.io-client";
 import { Avatar } from "@/components/Avatar";
+import { CoinBurst, Confetti, Crown, useCountUp } from "@/components/Fx";
 import { CandleMeter } from "@/components/Menorah";
 import { Shape } from "@/components/Shape";
 import { ANSWERS } from "@/lib/answers";
@@ -209,7 +210,9 @@ export function PlayerApp({ initialCode = "" }: { initialCode?: string }) {
       {state.phase === "countdown" ? (
         <section className="wait">
           <p className="kicker">עיניים למסך</p>
-          <div className="count-num">{Math.max(1, Math.ceil(remain / 1000))}</div>
+          <div key={Math.ceil(remain / 1000)} className="count-num">
+            {Math.max(1, Math.ceil(remain / 1000))}
+          </div>
         </section>
       ) : null}
 
@@ -217,13 +220,16 @@ export function PlayerApp({ initialCode = "" }: { initialCode?: string }) {
         <section className="answering">
           <div className="phone-meta">
             <span>{nightTitle(question.night)}</span>
+            {question.poll ? <span className="ribbon slim">לכיף</span> : null}
             {question.double ? <span className="ribbon slim">כפול</span> : null}
             <b dir="ltr">{Math.ceil(remain / 1000)}</b>
           </div>
           <div className={`timer${remain < 5000 ? " urgent" : ""}`}>
             <span style={{ width: `${Math.max(0, Math.min(1, remain / question.durationMs)) * 100}%` }} />
           </div>
-          <p className="look">{chosen === null ? "מסתכלים על המסך, ולוחצים צבע" : "התשובה נעולה"}</p>
+          <p className="look">
+            {chosen === null ? (question.poll ? "שאלה לכיף, בלי ניקוד. לוחצים צבע" : "מסתכלים על המסך, ולוחצים צבע") : "התשובה נעולה"}
+          </p>
           <div className={`pad count-${question.choices.length}`} dir="ltr">
             {question.choices.map((choice, index) => {
               const tone = ANSWERS[index];
@@ -248,15 +254,23 @@ export function PlayerApp({ initialCode = "" }: { initialCode?: string }) {
 
       {state.phase === "reveal" && question ? (
         <section className="wait result">
-          <Result selfChoice={state.self?.choice ?? null} correct={question.correct} gain={self?.lastGain ?? 0} streak={self?.streak ?? 0} />
-          <p className="answer-line">{question.choices[question.correct ?? 0]}</p>
+          <Result
+            poll={question.poll}
+            selfChoice={state.self?.choice ?? null}
+            correct={question.correct}
+            gain={self?.lastGain ?? 0}
+            streak={self?.streak ?? 0}
+          />
+          {question.poll ? <p className="answer-line">שאלה לכיף, בלי ניקוד</p> : <p className="answer-line">{question.choices[question.correct ?? 0]}</p>}
           {question.note ? <p className="note">{question.note}</p> : null}
         </section>
       ) : null}
 
       {state.phase === "podium" ? (
-        <section className="wait result">
+        <section className="wait result podium-phone">
+          {state.players.findIndex((player) => player.id === me) < 3 ? <Confetti count={26} /> : null}
           <p className="kicker">סיום</p>
+          {state.players[0]?.id === me ? <Crown className="phone-crown" /> : null}
           <h1>{placeLabel(state.players.findIndex((player) => player.id === me) + 1)}</h1>
           <p className="points" dir="ltr">
             {(self?.score ?? 0).toLocaleString("he-IL")}
@@ -269,29 +283,44 @@ export function PlayerApp({ initialCode = "" }: { initialCode?: string }) {
 }
 
 function Result({
+  poll,
   selfChoice,
   correct,
   gain,
   streak,
 }: {
+  poll: boolean;
   selfChoice: number | null;
   correct: number | undefined;
   gain: number;
   streak: number;
 }) {
-  if (selfChoice === null) return <h1>הזמן נגמר</h1>;
-  if (selfChoice === correct) {
+  const right = !poll && selfChoice !== null && selfChoice === correct;
+  const shownGain = useCountUp(gain, { from: 0, delay: 350, duration: 800 });
+  useEffect(() => {
+    if (poll) return;
+    if (right) navigator.vibrate?.([40, 60, 40, 60, 120]);
+    else navigator.vibrate?.(220);
+  }, [poll, right]);
+
+  if (poll) {
+    if (selfChoice === null) return <h1 className="miss result-miss">הזמן נגמר</h1>;
+    return <h1 className="good">נרשם</h1>;
+  }
+  if (selfChoice === null) return <h1 className="miss result-miss">הזמן נגמר</h1>;
+  if (right) {
     return (
-      <>
-        <h1 className="good">נכון</h1>
+      <div className="result-good">
+        <CoinBurst count={14} delay={0.2} />
+        <h1 className="good">צדקת!</h1>
         <p className="points" dir="ltr">
-          +{gain.toLocaleString("he-IL")}
+          +{shownGain.toLocaleString("he-IL")}
         </p>
-        {streak >= 2 ? <p>רצף {streak}</p> : null}
-      </>
+        {streak >= 2 ? <p className="streak">רצף של {streak}</p> : null}
+      </div>
     );
   }
-  return <h1 className="miss">לא הפעם</h1>;
+  return <h1 className="miss result-miss">אוי… לא הפעם</h1>;
 }
 
 function placeLabel(place: number) {

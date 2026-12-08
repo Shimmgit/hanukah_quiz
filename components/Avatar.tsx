@@ -44,7 +44,7 @@ function Dreidel({ letter, color }: { letter: string; color: string }) {
       <rect x="36" y="14" width="8" height="12" rx="2" fill="#e6c68a" />
       <polygon points="40,28 58,46 40,64 22,46" fill={color} />
       <polygon points="40,32 52,46 40,60 28,46" fill="#1b140c" opacity="0.18" />
-      <text x="40" y="51" textAnchor="middle" fontSize="16" fontWeight="700" fill="#1b140c" fontFamily="Rubik, Arial, sans-serif">
+      <text x="40" y="51" textAnchor="middle" fontSize="16" fontWeight="700" fill="#1b140c">
         {letter}
       </text>
     </g>
@@ -103,7 +103,7 @@ function Gelt() {
     <g>
       <circle cx="40" cy="42" r="18" fill="#e2b25d" />
       <circle cx="40" cy="42" r="13" fill="none" stroke="#8c6230" strokeWidth="2" />
-      <text x="40" y="48" textAnchor="middle" fontSize="16" fontWeight="700" fill="#5c3d16" fontFamily="Rubik, Arial, sans-serif">
+      <text x="40" y="48" textAnchor="middle" fontSize="16" fontWeight="700" fill="#5c3d16">
         ג
       </text>
     </g>

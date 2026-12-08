@@ -19,6 +19,7 @@ export type PublicQuestion = {
   prompt: string;
   choices: string[];
   double: boolean;
+  poll: boolean;
   index: number;
   total: number;
   durationMs: number;
